@@ -1,0 +1,185 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidStudySession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 720 &&
+             isValidDateKey(data.dateKey) &&
+             data.linkedTaskTitle is string && data.linkedTaskTitle.size() <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyTodo(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.subject is string && data.subject.size() <= 60 &&
+             data.targetMinutes is int && data.targetMinutes >= 0 && data.targetMinutes <= 720 &&
+             data.completed is bool &&
+             isValidDateKey(data.dateKey) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomSubject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudyChapter(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.subjectId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.completed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 10 && data.dailyGoalMinutes <= 720 &&
+             (!('notepadText' in data) || (data.notepadText is string && data.notepadText.size() <= 4000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId}/study_sessions/{sessionId} {
+      allow get: if isOwner(userId) && isValidId(sessionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['userId', 'subject', 'note', 'durationMinutes', 'dateKey', 'linkedTaskTitle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subject', 'note', 'durationMinutes', 'dateKey', 'linkedTaskTitle', 'createdAt', 'updatedAt']) &&
+                       isValidStudySession(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       isValidStudySession(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'note', 'durationMinutes', 'dateKey', 'linkedTaskTitle', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+    }
+
+    match /users/{userId}/daily_todos/{todoId} {
+      allow get: if isOwner(userId) && isValidId(todoId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(todoId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'subject', 'targetMinutes', 'completed', 'dateKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'subject', 'targetMinutes', 'completed', 'dateKey', 'createdAt', 'updatedAt']) &&
+                       isValidDailyTodo(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(todoId) &&
+                       isValidDailyTodo(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'targetMinutes', 'completed', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(todoId);
+    }
+
+    match /users/{userId}/subjects/{subjectId} {
+      allow get: if isOwner(userId) && isValidId(subjectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'createdAt', 'updatedAt']) &&
+                       isValidCustomSubject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       isValidCustomSubject(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(subjectId);
+    }
+
+    match /users/{userId}/chapters/{chapterId} {
+      allow get: if isOwner(userId) && isValidId(chapterId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(chapterId) &&
+                       incoming().keys().hasAll(['userId', 'subjectId', 'title', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subjectId', 'title', 'completed', 'createdAt', 'updatedAt']) &&
+                       isValidStudyChapter(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(chapterId) &&
+                       isValidStudyChapter(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().subjectId == existing().subjectId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'completed', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(chapterId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(settingId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       incoming().keys().hasAll(['userId', 'dailyGoalMinutes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'dailyGoalMinutes', 'notepadText', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['dailyGoalMinutes', 'notepadText', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+  }
+}

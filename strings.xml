@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Rony\'s Table</string>
+    <string name="nav_focus">Focus</string>
+    <string name="nav_subjects">Subjects</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_history">History</string>
+    <string name="today_todo_title">Today\'s To-Do List</string>
+    <string name="study_timer_title">Stopwatch</string>
+    <string name="edit_time">Edit</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="daily_goal_label">Daily Goal</string>
+    <string name="streak_label">Day Streak</string>
+</resources>

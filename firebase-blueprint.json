@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "StudySession": {
+      "title": "StudySession",
+      "description": "A completed or manually logged study session with editable duration and auto-assigned date.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "subject": { "type": "string", "description": "Custom study subject name (1-60 chars)." },
+        "note": { "type": "string", "description": "Optional session reflection or note (0-300 chars)." },
+        "durationMinutes": { "type": "integer", "description": "Editable study duration in minutes (1-720)." },
+        "dateKey": { "type": "string", "description": "Auto-assigned local calendar date in YYYY-MM-DD format." },
+        "linkedTaskTitle": { "type": "string", "description": "Optional linked today to-do task title (0-120 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "subject", "note", "durationMinutes", "dateKey", "linkedTaskTitle", "createdAt", "updatedAt"]
+    },
+    "DailyTodo": {
+      "title": "DailyTodo",
+      "description": "A to-do task for a specific auto-assigned date, shown on the first layout for today.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Task title (1-120 chars)." },
+        "subject": { "type": "string", "description": "Subject tag (0-60 chars)." },
+        "targetMinutes": { "type": "integer", "description": "Estimated or target study minutes (0-720)." },
+        "completed": { "type": "boolean", "description": "Whether the task is completed." },
+        "dateKey": { "type": "string", "description": "Auto-assigned local calendar date in YYYY-MM-DD format." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "title", "subject", "targetMinutes", "completed", "dateKey", "createdAt", "updatedAt"]
+    },
+    "CustomSubject": {
+      "title": "CustomSubject",
+      "description": "A user-defined study subject.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Custom subject name (1-60 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "StudyChapter": {
+      "title": "StudyChapter",
+      "description": "A topic or chapter under a custom subject, used to calculate completion percentages.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "subjectId": { "type": "string", "description": "Parent CustomSubject document ID." },
+        "title": { "type": "string", "description": "Topic or chapter name (1-120 chars)." },
+        "completed": { "type": "boolean", "description": "Whether the chapter is marked completed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "subjectId", "title", "completed", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User productivity preferences and synced study notepad.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily study goal in minutes (10-720)." },
+        "notepadText": { "type": "string", "description": "Quick study notepad text (0-4000 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "dailyGoalMinutes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/study_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "User-scoped study sessions with editable durations and auto-dated history."
+    },
+    "/users/{userId}/daily_todos/{todoId}": {
+      "schema": { "$ref": "#/entities/DailyTodo" },
+      "description": "User-scoped daily to-do items with auto-assigned date."
+    },
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/CustomSubject" },
+      "description": "User-scoped custom subjects."
+    },
+    "/users/{userId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/StudyChapter" },
+      "description": "User-scoped topics/chapters linked to subjects for completion tracking."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User-scoped productivity settings and quick notepad."
+    }
+  }
+}

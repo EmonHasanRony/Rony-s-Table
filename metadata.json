@@ -1,0 +1,6 @@
+{
+  "name": "Rony's Table",
+  "description": "Study stopwatch, quick notepad, customizable subjects and topics with completion tracking, daily to-do list, productivity analytics dashboard, streak counter, and auto-dated study history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
